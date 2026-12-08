@@ -1,0 +1,75 @@
+# BlindFlight 3D & Real-Flight Default Configuration
+# Optimized for 10+ km ArduPilot missions on lightweight companion computers (e.g. Orange Pi Zero 3)
+
+grid_3d:
+  res_xy_m: 30.0          # Horizontal voxel size (meters) - keeps 15x15 km under ~15 MB RAM
+  res_z_m: 15.0           # Vertical voxel size (meters)
+  z_min_agl_m: 25.0       # Minimum safe altitude Above Ground Level (m)
+  z_max_agl_m: 400.0      # Maximum operational ceiling AGL (m)
+
+vehicle:
+  cruise_airspeed_mps: 18.0
+  min_airspeed_mps: 12.0
+  max_airspeed_mps: 25.0
+  max_climb_mps: 4.0
+  max_descent_mps: 5.0
+  max_climb_angle_deg: 25.0
+  max_descent_angle_deg: 30.0
+  min_clearance_m: 15.0
+
+wind:
+  base_north_mps: 4.0
+  base_east_mps: 2.0
+  base_up_mps: 0.0
+  altitude_shear_per_100m: 1.5
+  gust_sigma_mps: 1.5
+  gust_tau_s: 8.0
+
+drift_3d:
+  sigma_gps_xy_m: 1.5
+  sigma_gps_z_m: 2.5
+  sigma_beacon_xy_m: 3.0
+  sigma_beacon_z_m: 2.0
+  imu_drift_rate_mps: 0.25
+  distance_drift_rate: 0.02
+  walk_sigma_xy: 0.15
+  baro_drift_rate_mps: 0.03
+  k_sigma: 3.0
+  r_max_xy_m: 120.0
+  r_max_z_m: 40.0
+
+planner_3d:
+  lam_uncertainty: 0.6
+  climb_penalty: 1.5
+  bucket_r_m: 10.0
+  margin_m: 10.0
+  beacon_pass_radius_m: 30.0
+  replan_trigger_dist_m: 150.0
+
+shield_3d:
+  d_safe_m: 25.0
+  max_push_m: 5.0
+  prefer_climb_weight: 1.5
+  local_window_m: 300.0
+
+sensors:
+  profile: standard_imu_baro_gnss
+  has_optical_flow: false   # Set true when Matek 3901-L0X is mounted
+  has_lidar_agl: false      # Set true when Matek 3901-L0X / rangefinder is mounted
+  has_airspeed: false
+
+ew_detector:
+  window_s: 2.0
+  sample_hz: 5.0
+  jam_cn0_threshold_dbhz: 28.0
+  spoof_innov_chi2_threshold: 13.82
+  hysteresis_count: 3
+  model_path: models/ew_detector.joblib
+
+mavlink:
+  connection: udp:127.0.0.1:14550
+  system_id: 1
+  component_id: 191
+  rate_hz: 5.0
+  failsafe_timeout_s: 3.0
+  mode: GUIDED
