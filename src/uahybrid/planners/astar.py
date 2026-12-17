@@ -30,7 +30,7 @@ def astar(blocked: np.ndarray, start: tuple, goal: tuple):
         return [start]
 
     g = {start: 0.0}
-    parent = {start: None}
+    parent: dict[tuple[int, int], tuple[int, int] | None] = {start: None}
     closed = set()
     heap = [(_octile(start, goal), start)]
 
@@ -40,9 +40,10 @@ def astar(blocked: np.ndarray, start: tuple, goal: tuple):
             continue
         if node == goal:
             path = []
-            while node is not None:
-                path.append(node)
-                node = parent[node]
+            cur: tuple[int, int] | None = node
+            while cur is not None:
+                path.append(cur)
+                cur = parent[cur]
             return path[::-1]
         closed.add(node)
 

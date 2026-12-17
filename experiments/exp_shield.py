@@ -34,18 +34,38 @@ def run_seed(seed, drift_rate):
         "UA-A*": ua_astar_fast(m, p, UA, dist),
     }
     touches = any(not m.gps[y, x] for x, y in paths["A* r=0"])
-    shields = {push: Shield(m.occ, ShieldParams(max_push=push), dist) for push in PUSHES if push > 0}
+    shields = {
+        push: Shield(m.occ, ShieldParams(max_push=push), dist)
+        for push in PUSHES
+        if push > 0
+    }
     rows = []
     for name, path in paths.items():
         for push in PUSHES:
-            row = {"seed": seed, "method": name, "max_push": push,
-                   "touches_zone": touches, "planned": path is not None}
+            row = {
+                "seed": seed,
+                "method": name,
+                "max_push": push,
+                "touches_zone": touches,
+                "planned": path is not None,
+            }
             if path is not None:
-                flights = [simulate_flight(m, path, p, np.random.default_rng(seed * 1000 + j),
-                                           shield=shields.get(push)) for j in range(N_FLIGHTS)]
-                row.update(length=path_length(path),
-                           crash_rate=sum(f.collided for f in flights) / N_FLIGHTS,
-                           zone_crash_rate=sum(f.collision_in_zone for f in flights) / N_FLIGHTS)
+                flights = [
+                    simulate_flight(
+                        m,
+                        path,
+                        p,
+                        np.random.default_rng(seed * 1000 + j),
+                        shield=shields.get(push),
+                    )
+                    for j in range(N_FLIGHTS)
+                ]
+                row.update(
+                    length=path_length(path),
+                    crash_rate=sum(f.collided for f in flights) / N_FLIGHTS,
+                    zone_crash_rate=sum(f.collision_in_zone for f in flights)
+                    / N_FLIGHTS,
+                )
             rows.append(row)
     return rows
 
@@ -57,12 +77,21 @@ def _job(args):
 def summarize(df, drift_rate):
     d = df[df.touches_zone].copy()
     d["mission_ok"] = np.where(d.planned, 1 - d.crash_rate.fillna(1), 0.0)
-    print(f"Дрейф {drift_rate}; карт, де A* заходить у зону без GPS: {d.seed.nunique()} з {df.seed.nunique()}; "
-          f"польотів на план: {N_FLIGHTS}")
-    for col, title in [("crash_rate", "Частка аварій (серед спланованих), усього"),
-                       ("zone_crash_rate", "з них аварії САМЕ в зоні без GPS (там накопичується дрейф)"),
-                       ("mission_ok", "Доліт (спланував і долетів)")]:
-        t = d.pivot_table(index="method", columns="max_push", values=col, aggfunc="mean").round(2)
+    print(
+        f"Дрейф {drift_rate}; карт, де A* заходить у зону без GPS: {d.seed.nunique()} з {df.seed.nunique()}; "
+        f"польотів на план: {N_FLIGHTS}"
+    )
+    for col, title in [
+        ("crash_rate", "Частка аварій (серед спланованих), усього"),
+        (
+            "zone_crash_rate",
+            "з них аварії САМЕ в зоні без GPS (там накопичується дрейф)",
+        ),
+        ("mission_ok", "Доліт (спланував і долетів)"),
+    ]:
+        t = d.pivot_table(
+            index="method", columns="max_push", values=col, aggfunc="mean"
+        ).round(2)
         t.columns = ["без щита" if c == 0 else f"щит {c}" for c in t.columns]
         print(f"\n{title}")
         print(t.reindex(METHODS))
@@ -77,7 +106,9 @@ def main():
     ap.add_argument("--out", default="results/shield.csv")
     args = ap.parse_args()
 
-    jobs = [(s, args.drift) for s in range(args.first_seed, args.first_seed + args.maps)]
+    jobs = [
+        (s, args.drift) for s in range(args.first_seed, args.first_seed + args.maps)
+    ]
     print("UA-A* backend:", "Rust" if HAVE_RUST else "Python")
     if args.workers > 1:
         with ProcessPoolExecutor(max_workers=args.workers) as pool:

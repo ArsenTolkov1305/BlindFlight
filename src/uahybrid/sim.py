@@ -1,7 +1,6 @@
 import math
 from dataclasses import dataclass, field
 
-import numpy as np
 
 from uahybrid.drift import DriftParams, r_err
 

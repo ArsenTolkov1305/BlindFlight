@@ -1,4 +1,42 @@
 {
   "python-envs.defaultEnvManager": "ms-python.python:conda",
-  "python-envs.defaultPackageManager": "ms-python.python:conda"
+  "python-envs.defaultPackageManager": "ms-python.python:conda",
+
+  // New terminals auto-activate the Python environment selected in the status bar (ua-hybrid),
+  // instead of whatever conda's shell hook picked (base).
+  "python.terminal.activateEnvironment": true,
+
+  // Tests
+  "python.testing.pytestEnabled": true,
+  "python.testing.unittestEnabled": false,
+  "python.testing.pytestArgs": ["tests"],
+
+  // Lint + format with Ruff (install the "Ruff" extension). Prettier does not handle Python.
+  "[python]": {
+    "editor.defaultFormatter": "charliermarsh.ruff",
+    "editor.formatOnSave": false,
+    "editor.codeActionsOnSave": {
+      "source.fixAll.ruff": "explicit"
+    }
+  },
+
+  // Type checking: mypy reads [tool.mypy] from pyproject.toml. Only report on the open file,
+  // which is faster and less noisy than checking the whole workspace.
+  "mypy-type-checker.reportingScope": "file",
+  "mypy-type-checker.preferDaemon": true,
+
+  // Hide tool caches in the Explorer (they are already git-ignored).
+  "files.exclude": {
+    "**/__pycache__": true,
+    "**/.mypy_cache": true,
+    "**/.pytest_cache": true,
+    "**/.ruff_cache": true,
+    "**/*.egg-info": true
+  },
+  "search.exclude": {
+    "**/.mypy_cache": true,
+    "**/.pytest_cache": true,
+    "**/.ruff_cache": true,
+    "results": true
+  }
 }

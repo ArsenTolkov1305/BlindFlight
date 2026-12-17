@@ -62,7 +62,7 @@ def ua_astar(m, p: DriftParams = DriftParams(), ua: UAParams = UAParams(), dist=
 
     key0 = (start[0], start[1], level(0.0, 0), 0)
     g_best = {key0: 0.0}
-    parent = {key0: None}
+    parent: dict[tuple, tuple | None] = {key0: None}
     closed = set()
     heap = [(_octile(start, goal), 0.0, start[0], start[1], 0.0, 0)]
 
@@ -73,9 +73,10 @@ def ua_astar(m, p: DriftParams = DriftParams(), ua: UAParams = UAParams(), dist=
             continue
         if (x, y) == goal:
             path = []
-            while key is not None:
-                path.append((key[0], key[1]))
-                key = parent[key]
+            cur: tuple | None = key
+            while cur is not None:
+                path.append((cur[0], cur[1]))
+                cur = parent[cur]
             return path[::-1]
         closed.add(key)
         if stats is not None:

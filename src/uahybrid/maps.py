@@ -68,7 +68,7 @@ def _try_make(rng, size, n_obstacles, n_zones, end_clearance):
 
 
 def make_map(size: int = 200, n_obstacles: int = 15, seed: int = 0,
-             n_zones: int = 2, max_attempts: int = 50, end_clearance: float = None) -> Map:
+             n_zones: int = 2, max_attempts: int = 50, end_clearance: float | None = None) -> Map:
     if size < 50:
         raise ValueError("size must be >= 50")
     if end_clearance is None:
@@ -89,10 +89,11 @@ def plot_map(m: Map, path=None, show: bool = True):
     if path:
         plt.plot(*zip(*path), c="royalblue", lw=2, label="Path", zorder=4)
     if m.beacons:
-        plt.scatter(*zip(*m.beacons), c="gold", s=60, edgecolors="black",
+        bx, by = zip(*m.beacons)
+        plt.scatter(bx, by, c="gold", s=60, edgecolors="black",
                     label="Beacons", zorder=5)
-    plt.scatter(*m.start, c="limegreen", s=100, edgecolors="black", label="Start", zorder=5)
-    plt.scatter(*m.goal, c="red", marker="X", s=120, edgecolors="black", label="Goal", zorder=5)
+    plt.scatter(m.start[0], m.start[1], c="limegreen", s=100, edgecolors="black", label="Start", zorder=5)
+    plt.scatter(m.goal[0], m.goal[1], c="red", marker="X", s=120, edgecolors="black", label="Goal", zorder=5)
     plt.legend(loc="upper right")
     dist = np.hypot(m.goal[0] - m.start[0], m.goal[1] - m.start[1])
     plt.title(f"Distance: {dist:.1f}")
