@@ -51,5 +51,5 @@ warn_unused_ignores = false
 # Third-party packages without (installed) type stubs, the optional Rust core, and a sibling
 # script import in experiments/. Install pandas-stubs / types-tqdm / types-PyYAML / scipy-stubs
 # later if you want real checking of calls into them.
-module = ["pandas.*", "tqdm.*", "scipy.*", "yaml", "ua_core", "ua_core.*", "exp_ablation"]
+module = ["pandas.*", "tqdm.*", "scipy.*", "yaml", "ua_core", "ua_core.*", "exp_ablation", "bench_board"]
 ignore_missing_imports = true
