@@ -3,7 +3,7 @@
 # 🛰️ BlindFlight (UA-Hybrid)
 ### *Autonomous UAV Trajectory Planning & Reactive Defense in GNSS-Denied / Electronic Warfare (EW) Environments*
 
-[![Python](https://img.shields.io/badge/Python-3.11+-3776AB?style=for-the-badge&logo=python&logoColor=white)](https://python.org)
+[![Python](https://img.shields.io/badge/Python-3.10+-3776AB?style=for-the-badge&logo=python&logoColor=white)](https://python.org)
 [![Rust](https://img.shields.io/badge/Rust-Core%20Accelerated-DEA584?style=for-the-badge&logo=rust&logoColor=white)](https://www.rust-lang.org/)
 [![License](https://img.shields.io/badge/License-MIT-green?style=for-the-badge)](LICENSE)
 [![Domain](https://img.shields.io/badge/Domain-MilTech%20%7C%20Robotics-red?style=for-the-badge)](#)

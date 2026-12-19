@@ -1,0 +1,82 @@
+{
+  "quick": false,
+  "system": {
+    "machine": "AMD64",
+    "system": "Windows",
+    "python": "3.11.18",
+    "numpy": "2.4.6",
+    "cpus": 12,
+    "cpu_model": "AMD64 Family 25 Model 124 Stepping 0, AuthenticAMD",
+    "mem_gb": null,
+    "board": null,
+    "freq_mhz_max": null
+  },
+  "python_loop": {
+    "n": 3,
+    "median_s": 0.10666019993368536,
+    "p95_s": 0.10887570003978908,
+    "max_s": 0.10887570003978908,
+    "mops_per_s": 18.751136799326037
+  },
+  "wind_edges": {
+    "n": 3,
+    "median_s": 0.03451719996519387,
+    "p95_s": 0.034592999960295856,
+    "max_s": 0.034592999960295856,
+    "edges_per_s": 2897106.373078844
+  },
+  "planners": {
+    "distance_map": {
+      "n": 5,
+      "median_s": 0.005187799921259284,
+      "p95_s": 0.005472300108522177,
+      "max_s": 0.005472300108522177,
+      "per_map_median_s": 0.0010375599842518568,
+      "per_map_p95_s": 0.0010944600217044353
+    },
+    "inflate": {
+      "n": 5,
+      "median_s": 2.1400046534836292e-05,
+      "p95_s": 2.320006024092436e-05,
+      "max_s": 2.320006024092436e-05,
+      "per_map_median_s": 4.2800093069672585e-06,
+      "per_map_p95_s": 4.640012048184872e-06
+    },
+    "astar": {
+      "n": 5,
+      "median_s": 0.08160249993670732,
+      "p95_s": 0.09924110001884401,
+      "max_s": 0.09924110001884401,
+      "per_map_median_s": 0.016320499987341464,
+      "per_map_p95_s": 0.0198482200037688
+    },
+    "ua_astar": {
+      "n": 5,
+      "median_s": 0.7172394000226632,
+      "p95_s": 0.7227925999322906,
+      "max_s": 0.7227925999322906,
+      "expanded_total": 64565,
+      "expansions_per_s": 90018.7580296898,
+      "per_map_median_s": 0.14344788000453262,
+      "per_map_p95_s": 0.14455851998645813
+    },
+    "maps_per_batch": 5,
+    "grid": "200x200"
+  },
+  "soak": {
+    "seconds": 60.0,
+    "runs": 258,
+    "first_fifth_median_s": 0.23304540000390261,
+    "last_fifth_median_s": 0.23156129999551922,
+    "slowdown_pct": -0.6368287073499568,
+    "temp_end_c": null,
+    "freq_end_mhz": null
+  },
+  "verdict": {
+    "budget_s": 5.555555555555555,
+    "ua_astar_p95_s": 0.14455851998645813,
+    "ratio": 0.026020533597562467,
+    "level": "GREEN",
+    "text": "large margin: replanning on this machine is comfortably real-time"
+  }
+}
