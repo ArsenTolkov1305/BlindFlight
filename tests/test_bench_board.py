@@ -14,6 +14,7 @@ def test_quick_run_and_report(tmp_path):
     assert res["planners"]["ua_astar"]["per_map_median_s"] > 0
     md = bench_board.to_markdown(res)
     assert "Verdict" in md
+    assert res["peak_rss_mb"] is None or res["peak_rss_mb"] > 10
     p = tmp_path / "r.json"
     p.write_text(json.dumps(res))
     assert "| run |" in bench_board.compare([str(p), str(p)])

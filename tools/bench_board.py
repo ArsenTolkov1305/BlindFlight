@@ -73,6 +73,22 @@ def system_info() -> dict:
     return info
 
 
+def peak_rss_mb() -> float | None:
+    """Peak resident memory of THIS process in MB (Linux: VmHWM; else resource; None if unknown)."""
+    status = _read("/proc/self/status")
+    if status:
+        for line in status.splitlines():
+            if line.startswith("VmHWM"):
+                return int(line.split()[1]) / 1024.0
+    try:
+        import resource
+
+        v = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
+        return v / (1024.0 * 1024.0) if sys.platform == "darwin" else v / 1024.0
+    except (ImportError, ValueError):
+        return None
+
+
 def cpu_temp_c() -> float | None:
     for i in range(10):
         v = _read(f"/sys/class/thermal/thermal_zone{i}/temp")
@@ -221,6 +237,8 @@ def to_markdown(res: dict) -> str:
     ua = pl["ua_astar"]
     if ua.get("expansions_per_s"):
         L.append(f"\nUA-A* expansions/s: {ua['expansions_per_s']:.0f}")
+    if res.get("peak_rss_mb"):
+        L.append(f"Peak memory of this benchmark: {res['peak_rss_mb']:.0f} MB (of {si.get('mem_gb')} GB RAM)")
     L.append(f"Wind edges/s: {res['wind_edges']['edges_per_s']:.0f} | Python loop: {res['python_loop']['mops_per_s']:.1f} Mops/s")
     if res.get("soak"):
         s = res["soak"]
@@ -237,11 +255,12 @@ def compare(paths: list[str]) -> str:
     rs = [json.loads(Path(p).read_text()) for p in paths]
     names = [Path(p).stem for p in paths]
     base = rs[0]["planners"]["ua_astar"]["per_map_median_s"]
-    L = ["| run | CPU | RAM GB | UA-A* median | p95 | vs first | verdict |", "|---|---|---|---|---|---|---|"]
+    L = ["| run | CPU | RAM GB | peak MB | UA-A* median | p95 | vs first | verdict |",
+         "|---|---|---|---|---|---|---|---|"]
     for n, r in zip(names, rs):
         u = r["planners"]["ua_astar"]
         L.append(f"| {n} | {r['system'].get('cpu_model')} x{r['system']['cpus']} | {r['system'].get('mem_gb')} | "
-                 f"{u['per_map_median_s'] * 1000:.0f} ms | {u['per_map_p95_s'] * 1000:.0f} ms | "
+                 f"{(r.get('peak_rss_mb') or 0):.0f} | {u['per_map_median_s'] * 1000:.0f} ms | {u['per_map_p95_s'] * 1000:.0f} ms | "
                  f"{u['per_map_median_s'] / base:.2f}x | {r['verdict']['level']} |")
     return "\n".join(L)
 
@@ -259,6 +278,7 @@ def run(quick: bool = False, soak_s: float = 0.0, size: int = 200, n_obstacles: 
     }
     if soak_s > 0:
         res["soak"] = soak(soak_s, size if not quick else 100, n_obstacles if not quick else 10)
+    res["peak_rss_mb"] = peak_rss_mb()
     res["verdict"] = verdict(res, max_travel_m / airspeed)
     return res
 
