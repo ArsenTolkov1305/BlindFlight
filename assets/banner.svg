@@ -1,0 +1,53 @@
+<svg width="100%" viewBox="0 0 900 220" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#05070A" />
+      <stop offset="100%" stop-color="#0A111A" />
+    </linearGradient>
+    <linearGradient id="scan" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#4DA3FF" stop-opacity="0" />
+      <stop offset="50%" stop-color="#4DA3FF" stop-opacity="0.7" />
+      <stop offset="100%" stop-color="#4DA3FF" stop-opacity="0" />
+    </linearGradient>
+  </defs>
+
+  <rect width="900" height="220" rx="14" fill="url(#bg)" stroke="#1E2B3C" stroke-width="1.5" />
+
+  
+  <g stroke="#132030" stroke-width="1" opacity="0.6">
+    <path d="M0 55 H900 M0 110 H900 M0 165 H900" />
+    <path d="M150 0 V220 M300 0 V220 M450 0 V220 M600 0 V220 M750 0 V220" />
+  </g>
+
+  
+  <path d="M 80 170 Q 250 160, 400 115 T 820 65" fill="none" stroke="#4DA3FF" stroke-width="2" stroke-dasharray="6 6" opacity="0.35">
+    <animate attributeName="stroke-dashoffset" from="24" to="0" dur="1.8s" repeatCount="indefinite" />
+  </path>
+
+  
+  <circle cx="240" cy="153" r="4" fill="#4DA3FF">
+    <animate attributeName="opacity" values="0.3;1;0.3" dur="2.5s" repeatCount="indefinite" />
+  </circle>
+  <circle cx="580" cy="91" r="4" fill="#4DA3FF">
+    <animate attributeName="opacity" values="0.3;1;0.3" dur="2.5s" begin="0.8s" repeatCount="indefinite" />
+  </circle>
+  <circle cx="820" cy="65" r="5" fill="#F5F5F5">
+    <animate attributeName="r" values="4;7;4" dur="2.2s" repeatCount="indefinite" />
+  </circle>
+
+  
+  <rect x="-200" y="0" width="200" height="220" fill="url(#scan)" opacity="0.22">
+    <animate attributeName="x" from="-200" to="900" dur="4.5s" repeatCount="indefinite" />
+  </rect>
+
+  
+  <text x="450" y="102" text-anchor="middle" fill="#F5F5F5" font-family="ui-sans-serif, system-ui, -apple-system, sans-serif" font-size="44" font-weight="700" letter-spacing="4">
+    BLIND<tspan fill="#4DA3FF">FLIGHT</tspan>
+  </text>
+  <text x="450" y="134" text-anchor="middle" fill="#9BB3CC" font-family="ui-monospace, SFMono-Regular, monospace" font-size="14" letter-spacing="2">
+    UNCERTAINTY-AWARE 3D NAVIGATION · GNSS-DENIED STACK
+  </text>
+  <text x="450" y="162" text-anchor="middle" fill="#4DA3FF" font-family="ui-monospace, SFMono-Regular, monospace" font-size="11" opacity="0.85" letter-spacing="3">
+    SIGHT IS OPTIONAL — DRIFT IS BOUNDED
+  </text>
+</svg>
