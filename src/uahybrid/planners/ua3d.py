@@ -29,6 +29,14 @@ from uahybrid.drift3d import ErrorBudget, Fix, radius_xy
 from uahybrid.terrain import HeightMap
 from uahybrid.wind import Vec3, WindField, ground_speed_along
 
+try:  # optional Rust accelerator: cd rust/ua_core && maturin develop --release
+    import ua_core
+
+    HAVE_RUST = hasattr(ua_core, "search3d")
+except ImportError:
+    ua_core = None
+    HAVE_RUST = False
+
 _STEPS = [(1, 0), (-1, 0), (0, 1), (0, -1), (1, 1), (1, -1), (-1, 1), (-1, -1)]
 
 
@@ -95,8 +103,8 @@ class _Ctx:
         return self.t.x0 + i * self.t.res_m, self.t.y0 + j * self.t.res_m
 
 
-def _search(c: _Ctx, start: tuple[int, int], goal: tuple[int, int], k0: int,
-            lam: float, length_cap: float | None, stats: dict):
+def _search_py(c: _Ctx, start: tuple[int, int], goal: tuple[int, int], k0: int,
+               lam: float, length_cap: float | None):
     p, b, T = c.p, c.b, c.t
     res = T.res_m
     layers = p.layers_agl_m
@@ -133,9 +141,14 @@ def _search(c: _Ctx, start: tuple[int, int], goal: tuple[int, int], k0: int,
         if key in closed or g > g_best.get(key, math.inf) + 1e-9:
             continue
         if (i, j) == goal:
-            return key, parent, info
+            chain = []
+            cur: tuple | None = key
+            while cur is not None:
+                chain.append(info[cur])
+                cur = parent[cur]
+            chain.reverse()
+            return chain, len(closed)
         closed.add(key)
-        stats["expanded"] = len(closed)
         zi = T.z[j, i] + layers[k]
         for dx, dy in _STEPS:
             ni, nj = i + dx, j + dy
@@ -190,6 +203,33 @@ def _search(c: _Ctx, start: tuple[int, int], goal: tuple[int, int], k0: int,
     return None
 
 
+def _search_rs(c: _Ctx, start: tuple[int, int], goal: tuple[int, int], k0: int,
+               lam: float, length_cap: float | None):
+    """Same contract as ``_search_py`` (returns ``(chain, expanded)`` or ``None``), computed in Rust."""
+    p, b, T = c.p, c.b, c.t
+    layers = list(p.layers_agl_m)
+    wind_tab: list[float] = []
+    for k in range(len(layers)):
+        for nk in range(len(layers)):
+            wind_tab += list(c.wind.mean_at(0.5 * (layers[k] + layers[nk])))
+    params = [T.res_m, T.x0, T.y0, p.airspeed_mps, p.min_clearance_m, p.max_climb_deg, p.max_descent_deg,
+              p.bucket_r_m, p.r_max_m, p.min_ground_speed_mps, p.start_fix.sigma_xy_m,
+              b.sigma_heading_deg, b.airspeed_scale_err, b.wind_bias_mps, b.gust_sigma_mps,
+              b.gust_tau_s, b.walk_sigma, b.k_sigma]
+    out = ua_core.search3d(
+        c.nx, c.ny,
+        np.ascontiguousarray(T.z, dtype="<f8").tobytes(),
+        np.ascontiguousarray(c.margin, dtype="<f8").tobytes(),
+        np.ascontiguousarray(c.lm_sigma, dtype="<f8").tobytes(),
+        wind_tab, layers, (int(start[0]), int(start[1])), (int(goal[0]), int(goal[1])), int(k0),
+        float(lam), float("nan") if length_cap is None else float(length_cap), params,
+    )
+    if out is None:
+        return None
+    chain, expanded = out
+    return [tuple(e) for e in chain], expanded
+
+
 def _fix_sigma(c: _Ctx, fs: int) -> float:
     """fs == 0: the start fix; otherwise a landmark fix with sigma = fs - 1 metres."""
     return c.p.start_fix.sigma_xy_m if fs == 0 else float(fs - 1)
@@ -198,8 +238,16 @@ def _fix_sigma(c: _Ctx, fs: int) -> float:
 def plan_3d(terrain: HeightMap, start_xy: tuple[float, float], goal_xy: tuple[float, float],
             wind: WindField, budget: ErrorBudget = ErrorBudget(),
             params: Plan3DParams = Plan3DParams(), landmarks: tuple[Landmark, ...] = (),
-            start_layer: int = 1) -> Plan3D | None:
-    """Plan start->goal. Returns ``None`` when no route satisfies clearance, wind and r_max."""
+            start_layer: int = 1, backend: str = "auto") -> Plan3D | None:
+    """Plan start->goal. Returns ``None`` when no route satisfies clearance, wind and r_max.
+
+    ``backend``: "auto" (Rust if built, else Python), "python" or "rust".
+    """
+    if backend not in ("auto", "python", "rust"):
+        raise ValueError("backend must be auto, python or rust")
+    if backend == "rust" and not HAVE_RUST:
+        raise RuntimeError("ua_core is not built: cd rust/ua_core && maturin develop --release")
+    search = _search_rs if (HAVE_RUST and backend != "python") else _search_py
     if not 0 <= start_layer < len(params.layers_agl_m):
         raise ValueError("start_layer out of range")
     for name, (x, y) in (("start", start_xy), ("goal", goal_xy)):
@@ -210,25 +258,16 @@ def plan_3d(terrain: HeightMap, start_xy: tuple[float, float], goal_xy: tuple[fl
     s_c, g_c = cell(start_xy), cell(goal_xy)
     ctx = _Ctx(terrain, wind, budget, params, landmarks)
 
-    st_a: dict = {}
-    short = _search(ctx, s_c, g_c, start_layer, 0.0, None, st_a)
+    short = search(ctx, s_c, g_c, start_layer, 0.0, None)
     if short is None:
         return None
-    L0 = short[2][short[0]][5]
-    res = short
-    st_b: dict = {}
+    chain, exp_a = short
+    L0 = chain[-1][5]
+    exp_b = 0
     if params.lam > 0:
-        cap = (1.0 + params.slack) * L0
-        better = _search(ctx, s_c, g_c, start_layer, params.lam, cap, st_b)
+        better = search(ctx, s_c, g_c, start_layer, params.lam, (1.0 + params.slack) * L0)
         if better is not None:
-            res = better
-    key, parent, info = res
-    chain = []
-    cur: tuple | None = key
-    while cur is not None:
-        chain.append(info[cur])
-        cur = parent[cur]
-    chain.reverse()
+            chain, exp_b = better
     pts = [(terrain.x0 + i * terrain.res_m, terrain.y0 + j * terrain.res_m,
             float(terrain.z[j, i] + params.layers_agl_m[k])) for i, j, k, *_ in chain]
     return Plan3D(
@@ -238,5 +277,6 @@ def plan_3d(terrain: HeightMap, start_xy: tuple[float, float], goal_xy: tuple[fl
         length_m=float(chain[-1][5]),
         time_s=float(chain[-1][6]),
         shortest_length_m=float(L0),
-        stats={"expanded_phase1": st_a.get("expanded", 0), "expanded_phase2": st_b.get("expanded", 0)},
+        stats={"expanded_phase1": exp_a, "expanded_phase2": exp_b,
+               "backend": "rust" if (HAVE_RUST and backend != "python") else "python"},
     )

@@ -231,3 +231,6 @@ __marimo__/
 !.vscode/extensions.json
 # backups
 *.zip
+
+rust/ua_core/target/
+Cargo.lock.bak
