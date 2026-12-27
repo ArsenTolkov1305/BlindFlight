@@ -1,186 +1,172 @@
-# BlindFlight — Промти для завершення проєкту (`PROMTS.md`)
+# BlindFlight — промти під `PLAN.md` (v4)
 
-Цей файл містить **системний промт**, стратегію роботи в **Cline + OpenRouter** та готові **покрокові промти** для кожного етапу з `PLAN.md`. Усе розраховано під бюджет **$10**.
+Інструмент: Cline + OpenRouter. Один крок = одна нова сесія.
 
----
+**Моделі:** дешева (DeepSeek V4 Flash) для чернеток, утиліт, тестів, документації; сильна (Claude Sonnet 5.6) для MAVLink, геометрії, gate, межі впевненості, integrity, Rust і ревʼю. Ставте ліміт витрат на ключі й дивіться баланс після кожного кроку.
 
-## 1. Як працювати, щоб не спалити $10 за 20 хвилин
+**Ритуал кожного кроку:** нова гілка → промт → `pytest -q && ruff check src tests tools && mypy src` → читаєте diff → коміт «дієслово + що».
+Кожен промт закінчується блоком «Приймання»: його перевіряєте ви, не модель.
 
-- **Інструмент:** **Cline** (у VS Code) через **OpenRouter API**.
-- **НЕ кидай увесь репозиторій у кожен запит!** Вказуй через `@` лише ті файли, які реально потрібні для конкретного кроку (Cline автоматично не тягне все підряд, якщо ти явно передаєш контекст).
-- **Стратегія моделей:**
-  - **`DeepSeek V4 Flash`** (робоча конячка) — 80% задач: чернетки модулів, тести, реплей, документація, правки техборгу.
-  - **`Claude Sonnet 5.6`** (снайпер) — 20% задач: критична математика (`CUSUM`/`χ²`), `pymavlink` + `ODOMETRY` + `EKF3`, легка `VO` під 2 ГБ RAM та фінальне рев'ю.
-- **Рівень розсуджень (Reasoning Effort):**
-  - `Low` — прості тести, чистка коду, `README.md`, `dem.py`.
-  - `Medium` — більшість модулів (`rules.py`, `wind_est.py`, `replay.py`, `loop.py`, `fixes.py`).
-  - `High` — тільки `stats.py` (CUSUM/χ²), `mav_in.py` (ODOMETRY/EKF3) і `vo.py` (оптимізація під Radxa 2GB).
-
----
-
-## 2. Системний промт (вставити в Custom Instructions у Cline)
+## Системний промт (Custom Instructions)
 
 ```text
-Ти — Senior Robotics & UAV Software Engineer, який дописує проєкт BlindFlight (uahybrid).
-Стек: Python 3.10–3.12, NumPy, pytest, ruff, mypy, pymavlink, opencv-python-headless.
-Цільове залізо: Radxa Zero 3W (RK3566, 2GB RAM, Debian CLI без GUI) + Matek H743-Wing V3 (ArduPlane 4.5.7).
-
-Жорсткі правила:
-1. Пиши мінімальний, чистий, типізований код (type hints + docstrings). Жодних важких залежностей (ніякого ROS, PyTorch, YOLO).
-2. НЕ ламай існуючі тести та публічні інтерфейси в src/uahybrid/.
-3. Після створення чи зміни модуля ОБОВ'ЯЗКОВО пиши unit-тести в tests/ і запускай pytest, ruff check, mypy.
-4. Не вигадуй неіснуючі файли чи функції. Якщо не вистачає контексту — прочитай конкретний файл.
-5. Коли пояснюєш або редагуєш — будь максимально стислим, без води, щоб економити токени.
+Ти допомагаєш писати BlindFlight (uahybrid): навігацію без GNSS за маяками.
+Стек: Python 3.10+, NumPy, SciPy, pymavlink, opencv-python-headless, pytest, ruff, mypy; Rust (PyO3) для ядра планувальника.
+Борт: Radxa Zero 3W 2GB + ArduPlane 4.5.7 (Matek H743-Wing V3). PLAN.md — джерело вимог.
+Правила:
+1. Перед змінами прочитай файли, яких торкаєшся. Не вигадуй API, повідомлення чи параметри; якщо не впевнений, скажи.
+2. Спочатку тести з очікуваними значеннями, виведеними незалежно від коду, потім код.
+3. У назвах і docstring вказуй одиниці та системи координат (ENU/NED/FRD, рад/град, MSL/AGL).
+4. Не ламай наявні тести. Не послаблюй тести й пороги, щоб вони пройшли.
+5. Компаньйон не керує маневрами: тільки читає телеметрію і шле корекцію позиції.
+6. Сумнів щодо даних = корекцію не слати.
+7. Python-версія алгоритму лишається еталоном; будь-яке прискорення має давати той самий результат.
+8. Наприкінці: pytest, ruff check, mypy src; коротко напиши, що НЕ перевірено.
 ```
 
----
+## Тиждень 1
 
-## 3. Покрокові промти
-
-### Крок 1 — Техборг + підготовка (`DeepSeek V4 Flash`, Reasoning: `Low`)
-- **Контекст (Cline):** `@src/uahybrid/maps.py`, `@src/uahybrid/world.py`, `@PLAN.md`
-- **Орієнтовна вартість:** `~$0.15`
-- **Промт:**
+### 1. Rust-ядро: еквівалентність і замір (сильна)
+Контекст: `planners/ua3d.py`, `rust/ua_core/src/lib.rs`, `terrain.py`, `drift3d.py`, `wind.py`
 ```text
-Виконай техборг із PLAN.md:
-1. У src/uahybrid/maps.py переведи імпорт matplotlib у лінивий (всередині функцій, де він реально викликається), щоб модуль можна було імпортувати на Radxa без matplotlib.
-2. У src/uahybrid/world.py додай TTL (час життя спостереження) для BeliefMap і перевір відсутність зайвих алокацій у LOS-циклі.
-3. Перевір, щоб ruff check, mypy src і існуючі тести (test_maps.py, test_world.py) проходили зелено.
+Крейт rust/ua_core повторює _search_py з ua3d.py. Додай rust/ua_core до репозиторію (README зі збіркою: maturin develop --release; .gitignore для target/).
+Напиши tests/test_ua3d_rust.py (skip, якщо ua_core не зібраний): на ≥30 випадкових картах (synthetic_terrain, різні seed, вітер, орієнтири, slack 0 і 0.3) plan_3d(backend="python") і plan_3d(backend="rust") дають однакові points, radii_m, fix_indices, length_m (допуск 1e-6).
+Якщо знайдеш розбіжність, не підганяй тест: виправ Rust і поясни причину.
+Додай у tools/bench_board.py рядок для backend="rust" (якщо є) і порівняння часів.
 ```
+Приймання: тест зелений на ≥30 картах; на Radxa `plan_3d` 60×60 швидший за 2.0 с; без Rust усе працює на Python.
 
----
-
-### Крок 2 — `integrity/rules.py` + `integrity/wind_est.py` (`DeepSeek V4 Flash`, Reasoning: `Medium`)
-- **Контекст:** `@src/uahybrid/wind.py`, `@src/uahybrid/drift3d.py`, `@src/uahybrid/config.py`
-- **Орієнтовна вартість:** `~$0.30`
-- **Промт:**
+### 2. Порядок у репозиторії (дешева)
+Контекст: `configs/default.yaml`, `src/uahybrid/config.py`, `world.py`, `planners/ua3d.py`, `experiments/demo_world_3d.py`, `README.md`
 ```text
-Створи модулі:
-1. src/uahybrid/integrity/__init__.py
-2. src/uahybrid/integrity/rules.py — L0 детектор цілісності (dataclass Config + IntegrityVerdict):
-   - перевірка розбіжності |ground_speed - airspeed_expected| > threshold;
-   - виявлення різких стрибків позиції (spoofing jump);
-   - деградація C/N0 або кількості супутників;
-   - окремий стан AIRSPEED_UNHEALTHY (забита трубка Піто, не плутати зі спуфінгом).
-3. src/uahybrid/integrity/wind_est.py — онлайн-оцінювач вітру з (ground_velocity - airspeed_vector) до втрати GNSS, з методом freeze() для переходу в dead-reckoning і поступовим ростом sigma_wind.
-4. Напиши tests/test_integrity_rules.py та tests/test_wind_est.py (всі крайні випадки). Прожени pytest, ruff, mypy.
+Узгодь default.yaml із кодом (спочатку покажи список розбіжностей), залиш один клас Landmark, перероби demo_world_3d.py так, щоб він викликав plan_3d з вітром і маяками та малював маршрут і радіус. Зроби імпорт matplotlib лінивим у maps.py. Прибери з README неправдиві твердження.
 ```
+Приймання: `pytest` зелений; `demo_world_3d.py` малює маршрут; README не обіцяє того, чого немає.
 
----
-
-### Крок 3 — `integrity/stats.py` (`Claude Sonnet 5.6`, Reasoning: `High`)
-- **Контекст:** `@src/uahybrid/integrity/rules.py`, `@src/uahybrid/integrity/wind_est.py`, `@src/uahybrid/drift3d.py`
-- **Орієнтовна вартість:** `~$0.90`
-- **Промт:**
+### 3. Профіль і місія (дешева)
+Контекст: `PLAN.md`, `drift3d.py`, `ua3d.py`, `geo.py`
 ```text
-Створи src/uahybrid/integrity/stats.py — статистичний L1 детектор (CUSUM + χ²) для виявлення спуфінгу та повільного відтягу GNSS на основі інновацій (різниця вектора швидкості GNSS і вектора повітряна швидкість + оцінений вітер).
-Вимоги:
-- Чистий NumPy/stdlib, стан серіалізується.
-- Чітко розділяти нормальний порив вітру (короткий сплеск) і систематичний відтяг.
-- Повертати score, alarm (bool), kind ("ok" | "drift" | "jump").
-- Напиши tests/test_integrity_stats.py зі сценаріями: нормальний політ з вітром, різкий стрибок, повільний відтяг 1.5 м/с. Прожени pytest, ruff, mypy.
+Створи profile.py (VehicleProfile з YAML: plane_1kg, quad_generic), mission.py (mission.json: точки lat/lon/висота, маяки, еталони, sigma, очікуваний радіус; перевірка при завантаженні). capture_m рахуй з AGL і кута огляду камери, спрямованої вниз. Тести.
 ```
+Приймання: некоректна місія (NaN, маяк поза картою, від'ємна σ) відхиляється з зрозумілою помилкою.
 
----
-
-### Крок 4 — `dem.py` + AGL-залежність у `ua3d.py` + бенчмарк (`DeepSeek V4 Flash`, Reasoning: `Medium`)
-- **Контекст:** `@src/uahybrid/terrain.py`, `@src/uahybrid/geo.py`, `@src/uahybrid/planners/ua3d.py`
-- **Орієнтовна вартість:** `~$0.40`
-- **Промт:**
+### 4. DEM і калібрування камери (дешева)
+Контекст: `terrain.py`, `geo.py`
 ```text
-1. Створи src/uahybrid/dem.py: завантаження реального DEM (NumPy/GeoTIFF через опційний rasterio, з fallback на npz/csv) у HeightMap з terrain.py.
-2. У src/uahybrid/planners/ua3d.py додай опційну підтримку AGL-залежного capture_m для Landmark (зберігаючи зворотну сумісність з тестами).
-3. Створи experiments/bench_ua3d.py для заміру часу та пам'яті ua3d.py на сітці 200×200; збережи звіт у results/bench_ua3d.md.
-4. Напиши tests/test_dem.py і прожени pytest, ruff, mypy.
+Створи dem.py (GeoTIFF через опційний rasterio → HeightMap, перевірка меж і пропусків) та vision/calib.py (шахівниця → K, дисторсія, кут огляду, збереження в YAML). Тести на синтетичних даних.
 ```
+Приймання: на синтетичній шахівниці K відновлюється з похибкою <1%.
 
----
-
-### Крок 5 — `runtime/mav_in.py` (`Claude Sonnet 5.6`, Reasoning: `High`)
-- **Контекст:** `@src/uahybrid/drift3d.py`, `@src/uahybrid/integrity/rules.py`
-- **Орієнтовна вартість:** `~$1.20`
-- **Промт:**
+### 5. Межа впевненості (сильна)
+Контекст: `drift3d.py`, `ua3d.py`, `PLAN.md`
 ```text
-Створи src/uahybrid/runtime/mav_in.py на pymavlink для роботи з ArduPlane 4.5.7 (Matek H743-Wing V3) по UART/UDP:
-1. Підключення з авто-reconnect і моніторингом таймауту HEARTBEAT.
-2. Парсинг ATTITUDE, GLOBAL_POSITION_INT, VFR_HUD, GPS_RAW_INT, EKF_STATUS_REPORT у типізовані dataclass.
-3. send_global_origin(lat, lon, alt) — SET_GPS_GLOBAL_ORIGIN для холодного старту без GPS.
-4. send_odometry(pos_ned, vel_ned, quat, pos_cov_diag, quality, reset_counter) — повідомлення ODOMETRY (frame_id=MAV_FRAME_LOCAL_FRD/BODY_FRD, індекси коваріації 0, 6, 11, 15, 18, 20; quality=-1 при Fallback; інкремент reset_counter при скиданні на маяку).
-5. set_ekf_source_set(source_set: int) — MAV_CMD_SET_EKF_SOURCE_SET (42007).
-6. send_beacon_fix(lat, lon, sigma_m, ts_ms) — COMMAND_INT у MAV_FRAME_GLOBAL (param3=sigma_m, z=NaN).
-Напиши tests/test_mav_in.py з mock-з'єднанням (без реального FC). Прожени pytest, ruff, mypy.
+Створи uncertainty.py з трьома моделями за спільним інтерфейсом:
+- circle: точно повторює нинішній radius_xy;
+- ellipse: коваріація 2×2, окремо вздовж і поперек курсу; врахуй, що вона накопичується зі зміною курсу;
+- adaptive: уточнює сигми за нев'язками прийнятих корекцій, з нижньою і верхньою межею та повільним зменшенням.
+Спочатку випиши формули й припущення, зокрема чи сигми в drift3d задані на одну вісь, і дочекайся мого підтвердження. Потім код і тест Монте-Карло на покриття. circle лишається типовим.
 ```
+Приймання: circle збігається з `radius_xy` бітами; покриття 3σ ≥98% у Монте-Карло.
 
----
-
-### Крок 6 — `runtime/replay.py` + `runtime/loop.py` (`DeepSeek V4 Flash`, Reasoning: `Medium`)
-- **Контекст:** `@src/uahybrid/runtime/mav_in.py`, `@src/uahybrid/integrity/rules.py`, `@src/uahybrid/integrity/stats.py`, `@src/uahybrid/drift3d.py`
-- **Орієнтовна вартість:** `~$0.45`
-- **Промт:**
+### 6. Вітер після фіксу (сильна)
+Контекст: `drift3d.py`, `wind.py`, `uncertainty.py`
 ```text
-1. Створи src/uahybrid/runtime/replay.py — детерміноване програвання подій із JSONL або ArduPilot .bin (через pymavlink.DFReader) у єдиному форматі TelemetryEvent.
-2. Створи src/uahybrid/runtime/loop.py — головний цикл із CLI (--mode shadow | advisory | replay --input ... --config ...):
-   - об'єднує TelemetryEvent -> wind_est -> integrity (L0+L1) -> DriftTracker -> опціонально ODOMETRY / beacon fix.
-   - пише компактний JSONL-лог рішень.
-   - містить watchdog (при зависанні не шле сміття в FC).
-3. Напиши tests/test_replay.py та tests/test_loop.py. Прожени pytest, ruff, mypy.
+Додай в drift3d оцінку вітру за залишком прийнятого фіксу: після apply_fix залишок (позиція за фіксом мінус DR) за час t від попереднього фіксу дає оцінку зсуву вітру δw ≈ залишок / t. Онови вектор вітру фільтром (Калман або експоненційне згладжування з демпфуванням), з обмеженням на швидкість зміни; відхилений фікс вітер не змінює. Випиши формули і припущення, дочекайся підтвердження. Тести: постійний вітер-зсув збігається до істинного; шумні фікси не розхитують оцінку; відхилений фікс нічого не міняє.
 ```
+Приймання: на синтетичному польоті похибка наступного плеча менша, ніж із замороженим вітром.
 
----
-
-### Крок 7 — `vision/vo.py` (`Claude Sonnet 5.6`, Reasoning: `High`)
-- **Контекст:** `@src/uahybrid/drift3d.py`
-- **Орієнтовна вартість:** `~$1.10`
-- **Промт:**
+### 7. Проба корекції в SITL (сильна)
 ```text
-Створи src/uahybrid/vision/vo.py — ультралегку 2D візуальну одометрію під Radxa Zero 3W (RK3566, 2GB RAM, opencv-python-headless):
-1. Швидкий деінтерлейс CVBS + переведення в 320×240 grayscale.
-2. goodFeaturesToTrack + calcOpticalFlowPyrLK (обмежена кількість точок, нуль витоків пам'яті).
-3. Оцінка зміщення (dx, dy) + метрика якості картинки quality (0..100 або -1 при темноті/воді/відсутності текстури для перемикання VO -> Fallback).
-4. Ціль: мінімальна пам'ять (<100 МБ для буферів) та 15–30 FPS на 1 ядрі ARM A55.
-5. Напиши tests/test_vo.py (синтетичний зсув текстури, чорний кадр -> Fallback, однорідна сіра картинка -> Fallback). Прожени pytest, ruff, mypy.
+Напиши tools/probe_position_estimate.py: у SITL ArduPlane вимикає GPS, шле MAV_CMD_EXTERNAL_POSITION_ESTIMATE (COMMAND_INT, MAV_FRAME_GLOBAL, z=NaN) зі зсувом 100 м, друкує COMMAND_ACK і позицію до та після. Наведи посилання на документацію для кожного поля. Окремо виведи результат: прийнято / відхилено / зсув позиції, і що робити, якщо ні.
 ```
+Приймання: ви самі запустили в SITL; результат записаний у PLAN.md.
 
----
+## Тиждень 2
 
-### Крок 8 — `vision/calib.py`, `vision/matcher.py`, `vision/fixes.py` (`DeepSeek V4 Flash`, Reasoning: `Medium`)
-- **Контекст:** `@src/uahybrid/vision/vo.py`, `@src/uahybrid/drift3d.py`
-- **Орієнтовна вартість:** `~$0.50`
-- **Промт:**
+### 8. Цілісність GNSS: правила L0 (сильна)
+Контекст: `drift3d.py`, `wind.py`, `PLAN.md` розділ 5
 ```text
-1. Створи src/uahybrid/vision/calib.py — калібрування камери по шахівниці + збереження/завантаження матриці K і коефіцієнтів дисторсії у YAML/JSON.
-2. Створи src/uahybrid/vision/matcher.py — зіставлення кадр ↔ патч маяка через ORB/AKAZE з RANSAC homography; метод should_search(dist_to_beacon, r_err, capture_m) щоб не вантажити CPU поза зоною маяка.
-3. Створи src/uahybrid/vision/fixes.py — формує Fix(sigma_xy, "landmark") та перевіряє узгодженість через drift3d.py (відхиляє хибні збіги поза r_err).
-4. Напиши tests/test_vision_fixes.py. Прожени pytest, ruff, mypy.
+Створи integrity/rules.py: детерміновані перевірки на потоці подій (позиція, швидкість по землі, швидкість повітря, курс, HDOP, супутники, необовʼязкові прапорці u-blox). Вихід: список порушень з кодом і часом. Правила: стрибок позиції, нефізичне прискорення, розбіжність швидкості GNSS і IMU/EKF, мало супутників, різке падіння C/N0 (якщо є). Без нейромереж. Таблиця порогів у конфігу з поясненням. Тести на кожне правило і на штатний політ без хибних тривог.
 ```
+Приймання: 0 хибних тривог на змодельованому штатному польоті з вітром і поривами.
 
----
-
-### Крок 9 — `README.md`, `experiments/exp_real_drift.py`, фінальне рев'ю (`DeepSeek V4 Flash` + точково `Claude Sonnet 5.6`)
-- **Контекст:** `@README.md`, `@PLAN.md`, `@src/uahybrid/`
-- **Орієнтовна вартість:** `~$0.75` (`$0.25` Flash + `$0.50` Sonnet на фінальне рев'ю)
-- **Промт (для `DeepSeek V4 Flash`, Reasoning: `Low`):**
+### 9. Цілісність: статистика L1 і три класи (сильна)
+Контекст: `integrity/rules.py`, `wind.py`
 ```text
-1. Створи experiments/exp_real_drift.py для оцінки реальних sigma_heading, sigma_scale, sigma_wind за віртуальними відключеннями GNSS у .bin логах.
-2. Онови README.md: прибери неправдиві твердження про готовий rust/ua_core (познач як planned/optional), додай розділ про 3D-ядро, філософію 200 км маяк-до-маяка, VO + Fallback, pymavlink та бюджет Radxa Zero 3W 2GB.
-3. Прожени фінальні команди: ruff check src tests experiments tools && mypy src && pytest -v.
+Створи integrity/wind_est.py (оцінка вітру з GNSS-швидкості мінус швидкість повітря, з повільним фільтром) і integrity/stats.py (CUSUM та χ² по залишку |v_gnss − (v_air + v_wind)|, окреме довге вікно «позиція GNSS проти DR»). Вердикт: OK / GNSS_ANOMALY / AIRSPEED_FAULT. AIRSPEED_FAULT, якщо v_air стрибає при стабільних тязі, тангажі, вертикальній швидкості; вітер умовна змінна, не клас. Тести: відтяг 1/5/20 м/с, стрибок позиції, забита Піто (v_air→0), різкий порив, зміна вітру. Покажи, які сценарії НЕ виявляються (повільний відтяг), і на яких порогах.
+```
+Приймання: K6; таблиця виявлення/хибних тривог за сценаріями в README integrity.
+
+### 10. MAVLink і стан (сильна)
+Контекст: `PLAN.md` розділ 5, результат проби
+```text
+Створи runtime/mav_in.py і runtime/state.py: потрібні повідомлення, heartbeat, перепідключення, мітки часу, позначення застарілих даних, відправка корекції з перевіркою ACK. Тести з mock-зʼєднанням.
+```
+Приймання: обрив і відновлення зʼєднання не дають «свіжих» старих даних.
+
+### 11. Цикл, replay, лог (сильна)
+Контекст: `runtime/*`, `uncertainty.py`, `mission.py`, `integrity/*`
+```text
+Створи runtime/loop.py (INIT, GNSS, DR, SEARCH, CORRECT, DEGRADED), logger.py (JSONL), replay.py (.bin і JSONL). Режими shadow та active; типовий shadow. integrity у DEGRADED забороняє корекції. Один код для replay, SITL і борту. Тести на кожен перехід стану, обрив даних і повторний запуск.
+```
+Приймання: replay реального `.bin` дає той самий JSONL при повторі (детермінізм).
+
+### 12. Фальшива камера і SITL-прогони (дешева)
+```text
+Створи sim/fake_camera.py (шум, пропуски, хибні збіги, затримка, seed) і tools/sitl_run.py (сценарій з YAML, місія, вимкнення GPS, вітер, звіт: похибка проти межі, корекції, успіх). Істинну позицію SITL бачить тільки fake_camera і звіт, не loop.py. Пакет sim не повинен зламати імпорт simulate_flight.
+```
+Приймання: місія 30 км проходить; звіт показує K2.
+
+## Тиждень 3
+
+### 13. Еталони і matcher (сильна)
+Контекст: `vision/calib.py`, `mission.py`, `uncertainty.py`
+```text
+Створи tools/make_refs.py (кадри з відео + телеметрія → еталони з GPS-привʼязкою) та vision/matcher.py (деінтерлейс одним півполем, нормалізація яскравості, вирівнювання за курсом, масштаб з AGL, ORB/AKAZE, ratio test, RANSAC). Звіт по часу на кадр. Без PyTorch.
+```
+Приймання: частка знайдених маяків і час/кадр на Radxa записані; вирішення «ORB чи AKAZE» за цифрами.
+
+### 14. Геометрія та gate (сильна)
+```text
+Створи vision/fixes.py: піксель → метри на землі з урахуванням крену, тангажа, кута камери й затримки кадру; gate (інлаєри, геометрія, межа впевненості, два узгоджені кадри). Тести з аналітично порахованими проєкціями.
+```
+Приймання: тести на крен 0°/30° і затримку 0.2–1 с з ручним розрахунком.
+
+### 15. Стрес-матриця (дешева)
+```text
+Додай у SITL усі сценарії з таблиці PLAN.md, розділ 6, включно зі спуфінгом і глушінням, з кількома seed і зведеною таблицею pass/fail за K2–K4 і K6. Пороги не змінюй.
+```
+Приймання: таблиця pass/fail; жоден поріг не змінено після перегляду результату.
+
+## Тиждень 4
+
+### 16. Ревʼю перед польотом (сильна, нова сесія без контексту написання)
+```text
+Ти не писав цей код. Знайди в runtime/, integrity/ і vision/ місця, де на борт може піти хибна корекція: одиниці, системи координат, застарілі дані, затримка, перезапуск, NaN, винятки. Для кожного дай тест, що відтворює проблему. Нічого не виправляй без підтвердження.
+```
+Приймання: усі знайдені проблеми або виправлені з тестами, або явно прийняті з поясненням.
+
+### 17. Сервіс і аналіз польоту (дешева)
+```text
+Створи systemd-сервіс, перевірку перед запуском (конфіг, місія, еталони, диск, git-хеш) і tools/analyze_flight.py (похибка проти межі за треком маячка, кожна корекція, графіки). Режим за замовчуванням shadow.
+```
+Приймання: сервіс стартує після перезавантаження; перевірка не пускає при розбіжності хешу.
+
+### 18. Калібровка сигм після польотів (сильна)
+Контекст: логи F1–F2, `drift3d.py`, `uncertainty.py`
+```text
+За логами польотів з GPS: віртуальні відключення GNSS у різні моменти, виміряй реальну похибку DR (курс, масштаб швидкості, вітер, пориви) і запропонуй значення ErrorBudget з довірчими інтервалами. Покажи покриття 3σ на польоті, що не брав участі в підгонці. Нічого не змінюй у коді без підтвердження.
+```
+Приймання: покриття ≥98% на незалежному польоті; нові значення в конфігу.
+
+## Наука
+
+### 19. Експерименти (дешева)
+```text
+3D Монте-Карло: A*, статичне роздуття, UA; моделі circle/ellipse/adaptive; реальні сигми відрізняються від припущених. Однакові карти й seed, парні довірчі інтервали, відтворення однією командою.
 ```
 
----
-
-## 4. Підсумок бюджету (OpenRouter = $10.00)
-
-| Етап | Модель | Reasoning | Орієнтовна витрата |
-| :--- | :--- | :---: | :---: |
-| Крок 1 (техборг) | `DeepSeek V4 Flash` | `Low` | `$0.15` |
-| Крок 2 (`rules.py`, `wind_est.py`) | `DeepSeek V4 Flash` | `Medium` | `$0.30` |
-| Крок 3 (`stats.py` — CUSUM/χ²) | `Claude Sonnet 5.6` | `High` | `$0.90` |
-| Крок 4 (`dem.py`, `ua3d` bench) | `DeepSeek V4 Flash` | `Medium` | `$0.40` |
-| Крок 5 (`mav_in.py` — `ODOMETRY`) | `Claude Sonnet 5.6` | `High` | `$1.20` |
-| Крок 6 (`replay.py`, `loop.py`) | `DeepSeek V4 Flash` | `Medium` | `$0.45` |
-| Крок 7 (`vo.py` під Radxa 2GB) | `Claude Sonnet 5.6` | `High` | `$1.10` |
-| Крок 8 (`calib`, `matcher`, `fixes`) | `DeepSeek V4 Flash` | `Medium` | `$0.50` |
-| Крок 9 (`exp_real_drift`, `README`, рев'ю) | `Flash` + `Sonnet 5.6` | `Low`/`Med` | `$0.75` |
-| **Разом по плану** | | | **`~$5.75`** |
-| **Резерв на фікси багів / SITL-дебаг** | `Sonnet 5.6` / `Flash` | | **`~$4.25`** |
-| **ЗАГАЛЬНИЙ БЮДЖЕТ** | | | **`$10.00`** |
+### 20. Звіт (дешева, ви редагуєте)
+```text
+Склади чернетку звіту за результатами в results/ та логами: модель похибки, алгоритм, SITL, польоти, обмеження. Не пиши цифр, яких немає у файлах results/; кожну цифру з посиланням на файл.
+```
