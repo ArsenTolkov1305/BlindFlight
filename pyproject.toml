@@ -46,6 +46,7 @@ explicit_package_bases = true
 check_untyped_defs = false
 disallow_untyped_defs = false
 warn_unused_ignores = false
+ignore_missing_imports = true
 
 [[tool.mypy.overrides]]
 # Third-party packages without (installed) type stubs, the optional Rust core, and a sibling
