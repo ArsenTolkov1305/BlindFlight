@@ -26,7 +26,7 @@
 
 ## Тиждень 1
 
-### 1. Rust-ядро: еквівалентність і замір (сильна)
+### 1. Rust-ядро: еквівалентність і замір (сильна) ----------------------------- DONE!!!
 Контекст: `planners/ua3d.py`, `rust/ua_core/src/lib.rs`, `terrain.py`, `drift3d.py`, `wind.py`
 ```text
 Крейт rust/ua_core повторює _search_py з ua3d.py. Додай rust/ua_core до репозиторію (README зі збіркою: maturin develop --release; .gitignore для target/).
@@ -36,7 +36,7 @@
 ```
 Приймання: тест зелений на ≥30 картах; на Radxa `plan_3d` 60×60 швидший за 2.0 с; без Rust усе працює на Python.
 
-### 2. Порядок у репозиторії (дешева)
+### 2. Порядок у репозиторії (дешева) ----------------------------------------- DONE!!!
 Контекст: `configs/default.yaml`, `src/uahybrid/config.py`, `world.py`, `planners/ua3d.py`, `experiments/demo_world_3d.py`, `README.md`
 ```text
 Узгодь default.yaml із кодом (спочатку покажи список розбіжностей), залиш один клас Landmark, перероби demo_world_3d.py так, щоб він викликав plan_3d з вітром і маяками та малював маршрут і радіус. Зроби імпорт matplotlib лінивим у maps.py. Прибери з README неправдиві твердження.
