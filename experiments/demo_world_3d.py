@@ -10,7 +10,7 @@ from uahybrid.geo import GeoOrigin, enu_to_lla, lla_to_enu
 from uahybrid.world import (
     BeliefMap,
     EWEmitter,
-    Landmark,
+    WorldLandmark,
     WorldTruth,
     make_synthetic_terrain,
 )
@@ -71,9 +71,9 @@ def main() -> None:
         require_los=False,
     )
     landmarks = [
-        Landmark("lm_bridge", (3000.0, 4200.0, terrain.ground_height_at(3000.0, 4200.0) + 120.0), kind="visual"),
-        Landmark("lm_substation", (7200.0, 7400.0, terrain.ground_height_at(7200.0, 7400.0) + 120.0), kind="vio"),
-        Landmark("lm_tower", (10200.0, 8800.0, terrain.ground_height_at(10200.0, 8800.0) + 120.0), kind="rf"),
+        WorldLandmark("lm_bridge", (3000.0, 4200.0, terrain.ground_height_at(3000.0, 4200.0) + 120.0), kind="visual"),
+        WorldLandmark("lm_substation", (7200.0, 7400.0, terrain.ground_height_at(7200.0, 7400.0) + 120.0), kind="vio"),
+        WorldLandmark("lm_tower", (10200.0, 8800.0, terrain.ground_height_at(10200.0, 8800.0) + 120.0), kind="rf"),
     ]
     truth = WorldTruth(origin=origin, terrain=terrain, emitters=[jammer, spoofer], landmarks=landmarks)
     belief = BeliefMap(origin=origin, terrain=terrain, known_landmarks=landmarks)

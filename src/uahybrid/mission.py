@@ -22,6 +22,12 @@ def _check_finite(name: str, val: Any) -> float:
     return f
 
 
+def _req(d: dict, key: str, where: str) -> Any:
+    if key not in d:
+        raise ValueError(f"{where}: missing required key {key!r}")
+    return d[key]
+
+
 def _check_lat_lon(prefix: str, lat: Any, lon: Any) -> tuple[float, float]:
     la = _check_finite(f"{prefix}.lat", lat)
     lo = _check_finite(f"{prefix}.lon", lon)
@@ -96,7 +102,7 @@ class Mission:
         self,
         profile: VehicleProfile,
         agl_m: float | None = None,
-        margin_factor: float = 1.0,
+        margin_factor: float = 0.7,
     ) -> tuple[Landmark, ...]:
         """Convert mission landmarks to ENU ``ua3d.Landmark`` objects.
 
@@ -152,37 +158,43 @@ def load_mission(
     if not isinstance(orig_raw, dict):
         raise ValueError("mission must contain an 'origin' object with lat/lon")
     origin = GeoOrigin(
-        lat_deg=_check_finite("origin.lat", orig_raw["lat"]),
-        lon_deg=_check_finite("origin.lon", orig_raw["lon"]),
+        lat_deg=_check_finite("origin.lat", _req(orig_raw, "lat", "origin")),
+        lon_deg=_check_finite("origin.lon", _req(orig_raw, "lon", "origin")),
         alt_msl_m=_check_finite("origin.alt_msl_m", orig_raw.get("alt_msl_m", 0.0)),
     )
 
     wps_raw = raw.get("waypoints")
     if not isinstance(wps_raw, list):
         raise ValueError("mission.waypoints must be a list")
+    for i, w in enumerate(wps_raw):
+        if not isinstance(w, dict):
+            raise ValueError(f"waypoints[{i}] must be an object")
     waypoints = tuple(
         Waypoint(
-            lat=w["lat"],
-            lon=w["lon"],
-            alt_agl_m=w["alt_agl_m"],
+            lat=_req(w, "lat", f"waypoints[{i}]"),
+            lon=_req(w, "lon", f"waypoints[{i}]"),
+            alt_agl_m=_req(w, "alt_agl_m", f"waypoints[{i}]"),
             expected_radius_m=w.get("expected_radius_m", 0.0),
         )
-        for w in wps_raw
+        for i, w in enumerate(wps_raw)
     )
 
     lms_raw = raw.get("landmarks", [])
     if not isinstance(lms_raw, list):
         raise ValueError("mission.landmarks must be a list")
+    for i, lm in enumerate(lms_raw):
+        if not isinstance(lm, dict):
+            raise ValueError(f"landmarks[{i}] must be an object")
     landmarks = tuple(
         MissionLandmark(
-            id=str(lm["id"]),
-            lat=lm["lat"],
-            lon=lm["lon"],
-            sigma_xy_m=lm["sigma_xy_m"],
+            id=str(_req(lm, "id", f"landmarks[{i}]")),
+            lat=_req(lm, "lat", f"landmarks[{i}]"),
+            lon=_req(lm, "lon", f"landmarks[{i}]"),
+            sigma_xy_m=_req(lm, "sigma_xy_m", f"landmarks[{i}]"),
             ref_image=lm.get("ref_image"),
             capture_m=lm.get("capture_m"),
         )
-        for lm in lms_raw
+        for i, lm in enumerate(lms_raw)
     )
 
     mission = Mission(

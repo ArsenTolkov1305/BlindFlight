@@ -80,8 +80,12 @@ class VehicleProfile:
         if not self.layers_agl_m or any(not _is_finite(z) or z <= 0.0 for z in self.layers_agl_m):
             raise ValueError("layers_agl_m must be a non-empty sequence of positive finite numbers")
 
-    def capture_m(self, agl_m: float, margin_factor: float = 1.0, use_min_fov: bool = True) -> float:
-        """Compute landmark capture half-width ``capture_m`` from AGL and camera FOV."""
+    def capture_m(self, agl_m: float, margin_factor: float = 0.7, use_min_fov: bool = True) -> float:
+        """Landmark capture half-width ``capture_m`` from AGL and camera FOV.
+
+        ``margin_factor`` (default 0.7) keeps the landmark away from the frame edge, where it
+        cannot be matched and where roll shifts the footprint. 1.0 = the whole nadir footprint.
+        """
         if not _is_finite(margin_factor) or not (0.0 < margin_factor <= 1.0):
             raise ValueError(f"margin_factor must be in (0, 1], got {margin_factor!r}")
         return self.camera.half_swath_m(agl_m, use_min_fov=use_min_fov) * margin_factor

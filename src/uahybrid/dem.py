@@ -6,8 +6,29 @@ import math
 from pathlib import Path
 
 import numpy as np
+from scipy import ndimage
 
 from uahybrid.terrain import HeightMap
+
+
+def _fill_gaps_conservative(arr: np.ndarray, bad: np.ndarray) -> np.ndarray:
+    """Fill missing cells with the LOCAL MAXIMUM of valid neighbours (window grows until filled).
+
+    Conservative on purpose: a hole must never look lower than its surroundings, otherwise a
+    clearance check could pass over an unseen mountain.
+    """
+    out = np.where(bad, -np.inf, arr)
+    todo = bad.copy()
+    size = 3
+    while todo.any():
+        local = ndimage.maximum_filter(out, size=size, mode="nearest")
+        fill = todo & np.isfinite(local)
+        out = np.where(fill, local, out)
+        todo &= ~fill
+        size += 2
+        if size > 2 * max(arr.shape) + 1:
+            break
+    return out
 
 
 def height_map_from_array(
@@ -19,7 +40,7 @@ def height_map_from_array(
     nodata: float | None = None,
     allow_gaps: bool = False,
 ) -> HeightMap:
-    """Validate a 2-D elevation array and build a ``HeightMap``[cite: 6].
+    """Validate a 2-D elevation array and build a ``HeightMap``.
 
     Raises ``ValueError`` if dimensions are invalid, resolution is non-positive,
     or if NaN/Inf/nodata cells are present when ``allow_gaps=False``.
@@ -42,10 +63,7 @@ def height_map_from_array(
             raise ValueError(f"DEM contains {n_bad} missing/non-finite cells (nodata/NaN/Inf)")
         if n_bad == arr.size:
             raise ValueError("DEM contains only missing/non-finite cells")
-        # Simple nearest-valid fallback when gaps are explicitly allowed
-        arr = arr.copy()
-        fill_val = float(np.nanmedian(arr[~bad]))
-        arr[bad] = fill_val
+        arr = _fill_gaps_conservative(arr, bad)
 
     return HeightMap(z=arr, res_m=float(res_m), x0=float(x0), y0=float(y0))
 
@@ -56,11 +74,19 @@ def load_geotiff(
     band: int = 1,
     bounds_xy: tuple[float, float, float, float] | None = None,
     allow_gaps: bool = False,
+    origin_xy: tuple[float, float] = (0.0, 0.0),
+    allow_unknown_crs: bool = False,
 ) -> HeightMap:
     """Load a GeoTIFF DEM into ``HeightMap`` using optional ``rasterio``.
 
+    The file must use a PROJECTED CRS in metres (e.g. UTM). Geographic CRS (degrees, e.g. raw SRTM)
+    is rejected: its pixel size would silently be read as metres. Reproject first
+    (``gdalwarp -t_srs EPSG:326xx``). ``origin_xy`` is the (easting, northing) of the mission ENU
+    origin in the file's CRS; it is subtracted so the map is in the same ENU frame as the mission
+    (UTM vs true ENU differs by grid scale ~0.04% and convergence; fine for planning at this scale).
+
     Note: GeoTIFF row 0 is usually the north (top) edge, while ``HeightMap`` has
-    ``z[j, i]`` increasing with ``y`` (north), so rows are flipped when pixel height is negative[cite: 6].
+    ``z[j, i]`` increasing with ``y`` (north), so rows are flipped when pixel height is negative.
     """
     try:
         import rasterio
@@ -79,6 +105,15 @@ def load_geotiff(
         data = src.read(band).astype(np.float64)
         nodata = src.nodata
         t = src.transform
+        if src.crs is None:
+            if not allow_unknown_crs:
+                raise ValueError("DEM has no CRS; pass allow_unknown_crs=True only if it is in metres")
+        elif src.crs.is_geographic:
+            raise ValueError(
+                f"DEM CRS {src.crs} is geographic (degrees). Reproject to a metric CRS, e.g. UTM."
+            )
+        elif src.crs.linear_units_factor[1] != 1.0:
+            raise ValueError(f"DEM CRS linear unit is not metres: {src.crs.linear_units}")
 
         res_x = abs(float(t.a))
         res_y = abs(float(t.e))
@@ -94,7 +129,8 @@ def load_geotiff(
             y0 = float(t.f)
         x0 = float(t.c)
 
-    hm = height_map_from_array(data, res_m=res_m, x0=x0, y0=y0, nodata=nodata, allow_gaps=allow_gaps)
+    hm = height_map_from_array(data, res_m=res_m, x0=x0 - origin_xy[0], y0=y0 - origin_xy[1],
+                               nodata=nodata, allow_gaps=allow_gaps)
 
     if bounds_xy is not None:
         xa, ya, xb, yb = bounds_xy

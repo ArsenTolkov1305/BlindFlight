@@ -6,7 +6,7 @@ from uahybrid.world import (
     BoxObstacle3D,
     CylinderObstacle3D,
     EWEmitter,
-    Landmark,
+    WorldLandmark,
     TerrainLayer,
     WorldTruth,
     make_synthetic_terrain,
@@ -68,7 +68,7 @@ def test_ew_emitter_los_motion_and_belief_decoupling():
         spoof_offset_enu=(80.0, -40.0, 0.0),
         require_los=False,
     )
-    lm = Landmark("lm_1", (1600.0, 500.0, 100.0), kind="visual", capture_radius_m=80.0)
+    lm = WorldLandmark("lm_1", (1600.0, 500.0, 100.0), kind="visual", capture_radius_m=80.0)
     truth = WorldTruth(origin=origin, terrain=terrain, emitters=[jammer, spoofer], landmarks=[lm])
 
     # Valley behind ridge is shielded from jammer at t=0
@@ -94,3 +94,9 @@ def test_ew_emitter_los_motion_and_belief_decoupling():
     assert not belief.is_gnss_trusted((900.0, 500.0, 100.0), now_t=45.0)
     belief.decay_threats(now_t=400.0, ttl_s=300.0)
     assert belief.is_gnss_trusted((900.0, 500.0, 100.0), now_t=400.0)
+
+
+def test_world_landmark_converts_to_planner_landmark():
+    lm = WorldLandmark("lm_1", (1600.0, 500.0, 100.0), sigma_xy_m=6.0, capture_radius_m=80.0)
+    pl = lm.to_planner_landmark(capture_m=120.0)
+    assert (pl.x, pl.y, pl.capture_m, pl.sigma_xy_m) == (1600.0, 500.0, 120.0, 6.0)

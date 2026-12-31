@@ -65,9 +65,26 @@ class SmoothPath:
 def smooth_path(points: list[Vec3], radii: list[float], airspeed_mps: float, bank_deg: float,
                 wind_xy: tuple[float, float] = (0.0, 0.0), terrain: HeightMap | None = None,
                 min_clearance_m: float = 0.0, step_m: float = 10.0,
-                simplify_tol_m: float = 10.0) -> SmoothPath:
-    """Round every corner with a tangent arc of radius R(V, bank). ``ok`` is False if a leg is
-    too short for its two arcs, or (when ``terrain`` is given) the clearance is violated."""
+                simplify_tol_m: float = 10.0, max_simplify_tol_m: float = 100.0) -> SmoothPath:
+    """Round every corner with a tangent arc of radius R(V, bank).
+
+    A grid path zig-zags, so legs between corners are often shorter than the two tangent
+    lengths. In that case the simplification tolerance is doubled (up to ``max_simplify_tol_m``)
+    and the smoothing retried; the clearance is always re-checked on the final path.
+    ``ok`` is False if no tolerance works, or (with ``terrain``) the clearance is violated.
+    """
+    tol = simplify_tol_m
+    while True:
+        sp = _smooth_once(points, radii, airspeed_mps, bank_deg, wind_xy, terrain,
+                          min_clearance_m, step_m, tol)
+        if sp.ok or "too short" not in sp.reason or tol >= max_simplify_tol_m:
+            return sp
+        tol = min(2.0 * tol, max_simplify_tol_m)
+
+
+def _smooth_once(points: list[Vec3], radii: list[float], airspeed_mps: float, bank_deg: float,
+                 wind_xy: tuple[float, float], terrain: HeightMap | None,
+                 min_clearance_m: float, step_m: float, simplify_tol_m: float) -> SmoothPath:
     if len(points) < 2 or len(points) != len(radii):
         raise ValueError("need >= 2 points and one radius per point")
     R = turn_radius(airspeed_mps, bank_deg)
