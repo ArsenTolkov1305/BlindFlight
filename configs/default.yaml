@@ -1,6 +1,7 @@
 # BlindFlight 3D & Real-Flight Default Configuration
 # Optimized for 10+ km ArduPilot missions on lightweight companion computers (e.g. Orange Pi Zero 3)
 
+
 grid_3d:
   res_xy_m: 30.0          # Horizontal voxel size (meters) - keeps 15x15 km under ~15 MB RAM
   res_z_m: 15.0           # Vertical voxel size (meters)

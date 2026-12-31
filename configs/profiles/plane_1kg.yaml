@@ -1,0 +1,29 @@
+
+name: plane_1kg
+kind: fixed_wing
+cruise_airspeed_mps: 18.0
+min_ground_speed_mps: 3.0
+max_climb_deg: 8.0
+max_descent_deg: 8.0
+min_clearance_m: 30.0
+layers_agl_m: [60.0, 100.0, 150.0]
+r_max_m: 400.0
+bucket_r_m: 20.0
+has_airspeed_sensor: true
+
+camera:
+  hfov_deg: 90.0
+  vfov_deg: 70.0
+  mount_pitch_deg: -90.0
+  latency_s: 0.1
+
+error_budget:
+  sigma_heading_deg: 1.0
+  airspeed_scale_err: 0.01
+  wind_bias_mps: 0.3
+  gust_sigma_mps: 1.0
+  gust_tau_s: 8.0
+  walk_sigma: 0.15
+  baro_bias_m: 2.0
+  baro_drift_mps: 0.03
+  k_sigma: 3.0

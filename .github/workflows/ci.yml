@@ -19,12 +19,17 @@ jobs:
         with:
           python-version: "3.11"
           cache: pip
-      - name: Install ruff
-        run: pip install ruff
-      - name: Ruff check
-        run: ruff check src tests
+      - name: Install
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e ".[dev,vision,dem,plot]"
+      - name: Ruff
+        run: ruff check src tests tools experiments
+      - name: Mypy
+        run: mypy src
 
-  test:
+  # Pure Python: proves the fallback works on any board without a Rust toolchain.
+  test-python:
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -32,31 +37,42 @@ jobs:
         python-version: ["3.10", "3.11", "3.12"]
     steps:
       - uses: actions/checkout@v4
-
       - uses: actions/setup-python@v5
         with:
           python-version: ${{ matrix.python-version }}
           cache: pip
-
-      - name: Install Rust toolchain
-        uses: dtolnay/rust-toolchain@stable
-
-      - name: Cache Rust build
-        uses: Swatinem/rust-cache@v2
-        with:
-          workspaces: "rust/ua_core -> target"
-
-      - name: Install Python deps & build ua_core
+      - name: Install (no Rust)
         run: |
           python -m pip install --upgrade pip
-          pip install -e ".[dev]" maturin
+          pip install -e ".[dev,vision,dem]"
+      - name: Confirm Rust is absent
+        run: python -c "import importlib.util as u; assert u.find_spec('ua_core') is None"
+      - name: Tests
+        run: pytest -q
+
+  # Rust accelerator: same results as Python, then the whole suite with Rust active.
+  test-rust:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: "rust/ua_core -> target"
+      - name: Build ua_core
+        run: |
+          python -m pip install --upgrade pip maturin
+          pip install -e ".[dev,vision,dem]"
           cd rust/ua_core
           maturin build --release
           pip install target/wheels/*.whl
-
-      - name: Verify Rust module loaded
+      - name: Rust vs Python equivalence (must not be skipped)
         run: |
-          python -c "import ua_core; print('ua_core OK:', dir(ua_core))"
-
-      - name: Run tests
+          pytest -q -rs tests/test_ua3d_rust.py | tee /tmp/rust.txt
+          ! grep -q SKIPPED /tmp/rust.txt
+      - name: Full suite with Rust
         run: pytest -q

@@ -1,0 +1,28 @@
+name: quad_generic
+kind: multirotor
+cruise_airspeed_mps: 10.0
+min_ground_speed_mps: 1.0
+max_climb_deg: 25.0
+max_descent_deg: 20.0
+min_clearance_m: 15.0
+layers_agl_m: [30.0, 60.0, 100.0]
+r_max_m: 200.0
+bucket_r_m: 10.0
+has_airspeed_sensor: false
+
+camera:
+  hfov_deg: 80.0
+  vfov_deg: 60.0
+  mount_pitch_deg: -90.0
+  latency_s: 0.08
+
+error_budget:
+  sigma_heading_deg: 1.5
+  airspeed_scale_err: 0.03
+  wind_bias_mps: 0.5
+  gust_sigma_mps: 1.2
+  gust_tau_s: 6.0
+  walk_sigma: 0.25
+  baro_bias_m: 1.5
+  baro_drift_mps: 0.02
+  k_sigma: 3.0
