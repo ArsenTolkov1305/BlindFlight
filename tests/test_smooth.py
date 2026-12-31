@@ -49,7 +49,7 @@ def test_short_leg_is_reported():
     pts = [(0.0, 0.0, 100.0), (100.0, 0.0, 100.0), (100.0, 100.0, 100.0)]  # legs 100 m, R~57 -> T=57
     sp = smooth_path(pts, [5.0] * 3, 18.0, 30.0)
     assert sp.ok                         # 57 <= 100
-    sp2 = smooth_path(pts, [5.0] * 3, 18.0, 15.0)   # larger R (~121 m) -> T=121 > 100
+    sp2 = smooth_path(pts, [5.0] * 3, 18.0, 15.0, max_simplify_tol_m=10.0)   # larger R (~121 m) -> T=121 > 100
     assert not sp2.ok and "too short" in sp2.reason
 
 
@@ -84,3 +84,17 @@ def test_reversal_and_bad_input():
         smooth_path([(0.0, 0.0, 100.0)], [1.0], 18.0, 30.0)
     with pytest.raises(ValueError):
         simplify([(0.0, 0.0, 0.0), (1.0, 0.0, 0.0)], [1.0], 1.0)
+
+def test_grid_zigzag_is_simplified_until_it_fits():
+    # staircase like a grid path: 25 m steps, far shorter than two tangent lengths (R~57 m)
+    pts = [(25.0 * k, 25.0 * (k // 2), 100.0) for k in range(40)]
+    sp = smooth_path(pts, [5.0] * len(pts), 18.0, 30.0)
+    assert sp.ok, sp.reason
+    assert sp.points[0][:2] == (0.0, 0.0)
+
+
+def test_unfixable_leg_still_reported_when_tolerance_capped():
+    pts = [(0.0, 0.0, 100.0), (30.0, 0.0, 100.0), (30.0, 30.0, 100.0), (60.0, 30.0, 100.0),
+           (60.0, 60.0, 100.0)]
+    sp = smooth_path(pts, [5.0] * 5, 18.0, 30.0, simplify_tol_m=1.0, max_simplify_tol_m=1.0)
+    assert not sp.ok and "too short" in sp.reason

@@ -1,6 +1,5 @@
 from dataclasses import dataclass
 
-import matplotlib.pyplot as plt
 import numpy as np
 from scipy import ndimage
 
@@ -82,6 +81,8 @@ def make_map(size: int = 200, n_obstacles: int = 15, seed: int = 0,
 
 
 def plot_map(m: Map, path=None, show: bool = True):
+    import matplotlib.pyplot as plt  # lazy: not needed (or installed) on the companion computer
+
     fig = plt.figure(figsize=(7, 7))
     plt.imshow(m.occ, cmap="gray_r", origin="lower")
     zone = np.ma.masked_where(m.gps, ~m.gps)

@@ -38,7 +38,8 @@ def test_valid_mission_and_capture_conversion(tmp_path: Path):
     lms = m.to_ua3d_landmarks(plane)
     assert len(lms) == 1
     expected_cap = 100.0 * math.tan(math.radians(35.0))  # vfov=70 deg
-    assert lms[0].capture_m == pytest.approx(expected_cap)
+    assert lms[0].capture_m == pytest.approx(0.7 * expected_cap)  # default margin_factor 0.7
+    assert m.to_ua3d_landmarks(plane, margin_factor=1.0)[0].capture_m == pytest.approx(expected_cap)
     assert lms[0].sigma_xy_m == pytest.approx(8.0)
 
 
@@ -67,3 +68,14 @@ def test_reject_too_few_waypoints(tmp_path: Path):
     data["waypoints"] = data["waypoints"][:1]
     with pytest.raises(ValueError, match="at least 2 waypoints"):
         load_mission(_write(tmp_path, data))
+
+def test_missing_keys_give_value_error(tmp_path: Path):
+    for mutate, key in [
+        (lambda d: d["waypoints"][0].pop("lat"), "lat"),
+        (lambda d: d["landmarks"][0].pop("sigma_xy_m"), "sigma_xy_m"),
+        (lambda d: d["origin"].pop("lon"), "lon"),
+    ]:
+        data = _base_mission()
+        mutate(data)
+        with pytest.raises(ValueError, match=key):
+            load_mission(_write(tmp_path, data))

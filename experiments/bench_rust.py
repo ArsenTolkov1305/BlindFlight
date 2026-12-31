@@ -1,6 +1,5 @@
 import time
 
-import numpy as np
 
 from uahybrid.inflate import distance_map
 from uahybrid.maps import make_map

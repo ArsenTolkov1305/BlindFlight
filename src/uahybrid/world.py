@@ -367,8 +367,10 @@ class EWEmitter:
 
 
 @dataclass
-class Landmark:
-    """Georeferenced navigation landmark / beacon, independent of map grid."""
+class WorldLandmark:
+    """Simulated-world landmark (kind, AGL window, detection radius).
+
+    Not the planner's ``planners.ua3d.Landmark``; convert with ``to_planner_landmark``."""
 
     landmark_id: str
     position_enu: tuple[float, float, float]
@@ -379,6 +381,14 @@ class Landmark:
     min_agl_m: float = 10.0
     max_agl_m: float = 300.0
     discovered: bool = True
+
+    def to_planner_landmark(self, capture_m: float):
+        """Planner-side ``ua3d.Landmark`` (x, y in ENU). ``capture_m`` is the camera half-swath
+        at the planned AGL, NOT ``capture_radius_m`` (that is the simulator's detection radius)."""
+        from uahybrid.planners.ua3d import Landmark
+
+        return Landmark(x=self.position_enu[0], y=self.position_enu[1], capture_m=capture_m,
+                        sigma_xy_m=self.sigma_xy_m)
 
 
 @dataclass(frozen=True)
@@ -403,7 +413,7 @@ class WorldTruth:
     origin: GeoOrigin
     terrain: TerrainLayer
     emitters: list[EWEmitter] = field(default_factory=list)
-    landmarks: list[Landmark] = field(default_factory=list)
+    landmarks: list[WorldLandmark] = field(default_factory=list)
 
     def gnss_status_at(
         self, pos_enu: tuple[float, float, float], t: float = 0.0, jam_threshold: float = 0.05
@@ -435,9 +445,9 @@ class WorldTruth:
             active_emitter_ids=tuple(active_ids),
         )
 
-    def available_landmarks_at(self, pos_enu: tuple[float, float, float]) -> list[Landmark]:
+    def available_landmarks_at(self, pos_enu: tuple[float, float, float]) -> list[WorldLandmark]:
         agl = self.terrain.agl_at(*pos_enu)
-        hits: list[Landmark] = []
+        hits: list[WorldLandmark] = []
         for lm in self.landmarks:
             if not (lm.min_agl_m <= agl <= lm.max_agl_m):
                 continue
@@ -464,7 +474,7 @@ class BeliefMap:
 
     origin: GeoOrigin
     terrain: TerrainLayer
-    known_landmarks: list[Landmark] = field(default_factory=list)
+    known_landmarks: list[WorldLandmark] = field(default_factory=list)
     threat_zones: list[ObservedThreat] = field(default_factory=list)
 
     def report_ew_detection(
@@ -519,7 +529,7 @@ class BeliefMap:
                 return False
         return True
 
-    def add_landmark(self, landmark: Landmark) -> None:
+    def add_landmark(self, landmark: WorldLandmark) -> None:
         for existing in self.known_landmarks:
             if existing.landmark_id == landmark.landmark_id:
                 return
